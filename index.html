@@ -17,7 +17,7 @@
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121214;--bg2:#1a1a1e;--card:#222228;--acc:#3b82f6;--acc2:#2563eb;--tx:#f3f4f6;--mut:#9ca3af;--bd:#2e2e38;--bad:#ef4444;--ok:#22c55e;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#121214;--bg2:#1a1a1e;--card:#222228;--acc:#3b82f6;--acc2:#2563eb;--tx:#f3f4f6;--mut:#9ca3af;--bd:#2e2e38;--bad:#ef4444;--ok:#22c55e;color-scheme:dark}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.45}
+html,body{height:100%;width:100%;position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.45}
 button{background:none;border:0;color:inherit;font:inherit;cursor:pointer}
 #app{height:100%;max-width:600px;margin:0 auto;display:flex;flex-direction:column;background:var(--bg)}
 header{flex:none;display:flex;justify-content:space-between;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 18px 12px;background:var(--bg2);border-bottom:1px solid var(--bd)}
@@ -199,7 +199,7 @@ function show(v){document.querySelectorAll('.view').forEach(e=>e.classList.toggl
 
 /* sheet */
 function filt(i,s){const q=i.value.trim().toLowerCase();document.querySelectorAll(s).forEach(e=>{e.style.display=e.textContent.toLowerCase().includes(q)?'':'none'})}
-function openSheet(h){$('sheet').innerHTML=h;$('sheetbg').classList.add('on')}
+function openSheet(h){$('sheet').innerHTML='<button class="ib" style="float:right" onclick="closeSheet()" aria-label="Close">✕</button>'+h;$('sheetbg').classList.add('on')}
 function closeSheet(){$('sheetbg').classList.remove('on')}
 
 /* exercise library and coach */
@@ -258,7 +258,8 @@ Stationary Bike|Cardio|cardio|0|0|20
 Outdoor Cycling|Cardio|cardio|0|0|45
 Rowing Machine|Cardio|cardio|0|0|15
 Jump Rope|Cardio|cardio|0|0|10
-Swimming|Cardio|cardio|0|0|30`.split('\n').map(l=>{const a=l.split('|');return{name:a[0],category:a[1],grp:a[2],comp:a[3]==='1',defaultWeight:+a[4],defaultReps:+a[5]}});
+Swimming|Cardio|cardio|0|0|30
+Swim Laps|Cardio|cardio|0|0|30`.split('\n').map(l=>{const a=l.split('|');return{name:a[0],category:a[1],grp:a[2],comp:a[3]==='1',defaultWeight:+a[4],defaultReps:+a[5]}});
 const inferGrp=c=>/cardio/i.test(c)?'cardio':/chest|shoulder|tricep/i.test(c)?'push':/back|bicep/i.test(c)?'pull':/core|abs/i.test(c)?'core':'legs';
 function seedLib(){const skip=D.skip||[];
  SEED.forEach(s=>{if(!D.exercises.some(e=>e.name===s.name)&&!skip.includes(s.name))D.exercises.push({...s})});
@@ -446,25 +447,33 @@ function gdOff(){D.gdrive=false;gTok=null;try{localStorage.removeItem('ironlog_g
 
 const isCardio=n=>exOf(n).grp==='cardio';
 const cu=()=>D.unit==='kg'?'km':'mi';
-function cardioStr(s){return (s.min||0)+' min'+(s.dist?' \u00b7 '+s.dist+' '+cu():'')+(s.lvl?' \u00b7 level '+s.lvl:'')}
+const isLaps=n=>/lap/i.test(n||''),cuFor=n=>isLaps(n)?'laps':cu();
+const ALIAS={'Treadmill Run':'running run jog treadmill','Outdoor Run':'running run jog','Walking':'walk','Incline Walk':'walk treadmill','Elliptical':'cross trainer','Stair Climber':'stairmaster stair master stepmill stairs','Stationary Bike':'bike cycling spin cardio','Outdoor Cycling':'bike cycling','Rowing Machine':'rower erg','Swimming':'swim laps pool','Swim Laps':'swim swimming pool'};
+function cardioStr(s,n){return (s.min||0)+' min'+(s.dist?' \u00b7 '+s.dist+' '+cuFor(n):'')+(s.lvl?' \u00b7 level '+s.lvl:'')}
 function updC(i,j,f,v){D.active.exercises[i].sets[j][f]=Number(v)||0;save();renderWorkout()}
 function addCSet(i){const s=D.active.exercises[i].sets,l=s[s.length-1];s.push({weight:0,reps:0,min:l.min,dist:0,lvl:l.lvl,done:false});save();renderWorkout()}
 function cardioHtml(ex,i,l){const tm=ex.sets.reduce((t,s)=>t+(s.min||0),0),td=ex.sets.reduce((t,s)=>t+(s.dist||0),0);
- let pace='';if(td>0&&tm>0){const ps=Math.round(tm/td*60);pace=' \u00b7 pace '+Math.floor(ps/60)+':'+String(ps%60).padStart(2,'0')+' per '+cu()+' \u00b7 '+(td/(tm/60)).toFixed(1)+' '+cu()+'/h'}
+ let pace='';if(td>0&&tm>0&&!isLaps(ex.name)){const ps=Math.round(tm/td*60);pace=' \u00b7 pace '+Math.floor(ps/60)+':'+String(ps%60).padStart(2,'0')+' per '+cu()+' \u00b7 '+(td/(tm/60)).toFixed(1)+' '+cu()+'/h'}
  const inp=(j,f,v)=>`<td><input type="number" inputmode="decimal" value="${v||''}" onchange="updC(${i},${j},'${f}',this.value)"></td>`;
- return `<div class="ex"><div class="row sb"><div><div class="ex-name">${esc(ex.name)}</div>${l&&l[0]?`<div class="mut">Last: ${cardioStr(l[0])}</div>`:''}</div>
+ return `<div class="ex"><div class="row sb"><div><div class="ex-name">${esc(ex.name)}</div>${l&&l[0]?`<div class="mut">Last: ${cardioStr(l[0],ex.name)}</div>`:''}</div>
  <div class="row"><button class="ib" onclick="addCSet(${i})" aria-label="Add interval">+</button><button class="ib" onclick="delLastSet(${i})" aria-label="Remove last interval">\u2212</button><button class="ib" onclick="delEx(${i})" aria-label="Remove exercise">\u2715</button></div></div>
- <table><thead><tr><th style="width:10%">#</th><th>Min</th><th>${cu()}</th><th>Level</th><th style="width:16%"></th><th style="width:10%"></th></tr></thead><tbody>
+ <table><thead><tr><th style="width:10%">#</th><th>Min</th><th>${cuFor(ex.name)}</th><th>Level</th><th style="width:16%"></th><th style="width:10%"></th></tr></thead><tbody>
  ${ex.sets.map((s,j)=>`<tr><td class="mut">${j+1}</td>${inp(j,'min',s.min)}${inp(j,'dist',s.dist)}${inp(j,'lvl',s.lvl)}<td><button class="chk ${s.done?'done':''}" onclick="toggle(${i},${j})" aria-label="Complete">\u2713</button></td><td><button class="rm" onclick="delSetAt(${i},${j})" aria-label="Remove interval">\u2715</button></td></tr>`).join('')}</tbody></table>
- <div class="mut" style="margin-top:6px">Total: ${Math.round(tm*10)/10} min${td?' \u00b7 '+Math.round(td*100)/100+' '+cu():''}${pace}</div>
+ <div class="mut" style="margin-top:6px">Total: ${Math.round(tm*10)/10} min${td?' \u00b7 '+Math.round(td*100)/100+' '+cuFor(ex.name):''}${pace}</div>
  <input placeholder="Notes" value="${esc(ex.note||'')}" onchange="D.active.exercises[${i}].note=this.value;save()" style="margin:8px 0 0"></div>`}
 function cardioCard(hs,now){const rows=hs.flatMap(h=>h.exercises.filter(e=>isCardio(e.name)).map(e=>({t:h.start,n:e.name,s:e.sets})));if(!rows.length)return '';
- const w7=rows.filter(r=>now-r.t<6048e5),sum=f=>w7.reduce((t,r)=>t+r.s.reduce((x,s)=>x+(s[f]||0),0),0),names=[...new Set(rows.map(r=>r.n))];
- return `<div class='card'><div class='ex-name' style='margin-bottom:6px'>Cardio</div><p class='mut' style='margin-bottom:8px'>Last 7 days: ${Math.round(sum('min'))} min \u00b7 ${sum('dist').toFixed(1)} ${cu()}</p>${names.map(n=>{const rs=rows.filter(r=>r.n===n);return `<div class='row sb' style='font-size:.9rem;margin-bottom:4px'><span>${esc(n)}</span><span class='mut'>${rs.length}\u00d7 \u00b7 last ${cardioStr(rs[0].s[0])}</span></div>`}).join('')}</div>`}
+ const w7=rows.filter(r=>now-r.t<6048e5),sum=f=>w7.reduce((t,r)=>t+(f==='dist'&&isLaps(r.n)?0:r.s.reduce((x,s)=>x+(s[f]||0),0)),0),names=[...new Set(rows.map(r=>r.n))];
+ return `<div class='card'><div class='ex-name' style='margin-bottom:6px'>Cardio</div><p class='mut' style='margin-bottom:8px'>Last 7 days: ${Math.round(sum('min'))} min \u00b7 ${sum('dist').toFixed(1)} ${cu()}</p>${names.map(n=>{const rs=rows.filter(r=>r.n===n);return `<div class='row sb' style='font-size:.9rem;margin-bottom:4px'><span>${esc(n)}</span><span class='mut'>${rs.length}\u00d7 \u00b7 last ${cardioStr(rs[0].s[0],n)}</span></div>`}).join('')}</div>`}
+
+function fatal(){if($('errbar'))return;const b=document.createElement('div');b.id='errbar';b.style.cssText='position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:99;background:var(--bad);color:#fff;padding:10px 12px;border-radius:10px;font-size:.85rem';
+ b.innerHTML='Something went wrong. Your data is saved. <button onclick="location.reload()" style="color:#fff;text-decoration:underline;font-weight:700">Reload</button> <button onclick="this.parentNode.remove()" style="color:#fff;margin-left:8px">Dismiss</button>';document.body.appendChild(b)}
+addEventListener('error',fatal);addEventListener('unhandledrejection',fatal);
+document.addEventListener('focusout',()=>setTimeout(()=>scrollTo(0,0),80));
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>scrollTo(0,0));
 
 /* routines */
 function renderRoutines(){const nx=nextUp();$('routines').innerHTML=(nx?`<button class="btn" style="margin-bottom:12px" onclick="startWorkout('${nx.id}')">Next up: ${esc(nx.name)}</button>`:'')+D.routines.map(r=>`<div class="card routine" onclick="startWorkout('${r.id}')"><div><h3>${esc(r.name)}</h3><span class="mut">${r.exercises.length} exercises</span></div><div class="row"><button class="ib" onclick="event.stopPropagation();routineSheet('${r.id}')" aria-label="Edit routine">✏️</button><button class="ib" onclick="event.stopPropagation();delRoutine('${r.id}')" aria-label="Delete routine">🗑</button><span>▶</span></div></div>`).join('')}
-function routineSheet(id){const r=D.routines.find(x=>x.id===id);openSheet(`<h2>${r?'Edit routine':'New routine'}</h2><input id="rn" placeholder="Routine name" value="${r?esc(r.name):''}"><input placeholder="Search by name or muscle" oninput="filt(this,'#sheet label.pick')"><div>${D.exercises.map((e,i)=>`<label class="pick"><input type="checkbox" value="${i}" ${r&&r.exercises.includes(e.name)?'checked':''}> ${esc(e.name)} <span class="mut">${esc(e.category)}</span></label>`).join('')}</div><button class="btn" style="margin-top:14px" onclick="saveRoutine('${r?r.id:''}')">Save routine</button>`)}
+function routineSheet(id){const r=D.routines.find(x=>x.id===id);openSheet(`<h2>${r?'Edit routine':'New routine'}</h2><input id="rn" placeholder="Routine name" value="${r?esc(r.name):''}"><input placeholder="Search by name or muscle" oninput="filt(this,'#sheet label.pick')"><div>${D.exercises.map((e,i)=>`<label class="pick"><input type="checkbox" value="${i}" ${r&&r.exercises.includes(e.name)?'checked':''}> ${esc(e.name)} <span class="mut">${esc(e.category)}</span><span style="display:none"> ${ALIAS[e.name]||''}</span></label>`).join('')}</div><button class="btn" style="margin-top:14px" onclick="saveRoutine('${r?r.id:''}')">Save routine</button>`)}
 function saveRoutine(id){const n=$('rn').value.trim();const ex=[...document.querySelectorAll('#sheet input[type=checkbox]:checked')].map(c=>D.exercises[+c.value].name);
  if(!n||!ex.length){alert('Add a name and pick at least one exercise.');return}
  const r=D.routines.find(x=>x.id===id);if(r){r.name=n;r.exercises=r.exercises.filter(x=>ex.includes(x)).concat(ex.filter(x=>!r.exercises.includes(x)))}else D.routines.push({id:'r_'+Date.now(),name:n,exercises:ex});save();closeSheet();renderRoutines()}
@@ -489,7 +498,7 @@ function addSet(i){const s=D.active.exercises[i].sets;const l=s[s.length-1]||{we
 function delSet(i,j){const s=D.active.exercises[i].sets;if(s.length>1&&confirm('Remove set '+(j+1)+'?')){s.splice(j,1);save();renderWorkout()}}
 function delEx(i){if(confirm('Remove this exercise from the workout?')){D.active.exercises.splice(i,1);save();renderWorkout()}}
 function toggle(i,j){const s=D.active.exercises[i].sets[j];s.done=!s.done;save();renderWorkout();if(s.done&&!isCardio(D.active.exercises[i].name))startRest(s.t==='w'?45:restFor(D.active.exercises[i].name))}
-function addExSheet(){openSheet(`<h2>Add exercise</h2><input placeholder="Search by name or muscle" oninput="filt(this,'#sheet label.pick')">${D.exercises.map((e,i)=>`<label class="pick" onclick="pickEx(${i})">${esc(e.name)} <span class="mut">${esc(e.category)}</span></label>`).join('')}<button class="btn sec" style="margin-top:14px" onclick="newExSheet(true)">Create new exercise</button>`)}
+function addExSheet(){openSheet(`<h2>Add exercise</h2><input placeholder="Search by name or muscle" oninput="filt(this,'#sheet label.pick')">${D.exercises.map((e,i)=>`<label class="pick" onclick="pickEx(${i})">${esc(e.name)} <span class="mut">${esc(e.category)}</span><span style="display:none"> ${ALIAS[e.name]||''}</span></label>`).join('')}<button class="btn sec" style="margin-top:14px" onclick="newExSheet(true)">Create new exercise</button>`)}
 function pickEx(i){D.active.exercises.push(mkEx(D.exercises[i].name));save();closeSheet();renderWorkout()}
 function finishWorkout(){if(!confirm('Finish and save this workout?'))return;
  const a=D.active;const rt=a.rid&&D.routines.find(x=>x.id===a.rid);if(rt){const nm=a.exercises.map(e=>e.name);if(nm.join('|')!==rt.exercises.join('|')&&confirm('You changed the exercises. Save the changes to '+rt.name+' for next time?'))rt.exercises=nm}
@@ -508,7 +517,7 @@ function startRest(sec){D.restEnd=Date.now()+(sec||D.rest)*1000;lite();tick()}
 function adjRest(s){D.restEnd=(D.restEnd||Date.now())+s*1000;lite();tick()}
 function stopRest(){D.restEnd=null;lite();tick()}
 setInterval(tick,250);
-['visibilitychange','pageshow','focus'].forEach(ev=>addEventListener(ev,()=>{tick();if(document.visibilityState==='visible'){wakeOn();cloudSync();gdSync(false)}else if((D.updated||0)>(D.synced||0)){clearTimeout(pushT);push()}}));
+['visibilitychange','pageshow','focus'].forEach(ev=>addEventListener(ev,()=>{tick();if(document.visibilityState==='visible'){busy=false;wakeOn();cloudSync();gBusy=false;gdSync(false)}else if((D.updated||0)>(D.synced||0)){clearTimeout(pushT);push()}}));
 
 /* alerts */
 let ac=null;
@@ -528,12 +537,12 @@ function renderHistory(){if(!D.history.length){$('hist').innerHTML='<p class="mu
  $('hist').innerHTML=D.history.map((h,i)=>{const vol=h.exercises.reduce((t,e)=>t+(isAssist(e.name)?0:e.sets.filter(wk).reduce((u,s)=>u+s.weight*s.reps,0)),0);
  return `<div class="card"><div class="row sb"><strong>${esc(h.name)}</strong><span class="mut">${new Date(h.start).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}</span></div>
  <p class="mut" style="margin:4px 0 8px">${Math.round((h.end-h.start)/60000)} min · ${Math.round(vol).toLocaleString()} ${D.unit} total volume</p>${h.note?`<p style="margin-bottom:6px">${esc(h.note)}</p>`:''}
- ${h.exercises.map(e=>`<div style="font-size:.85rem;margin-bottom:3px"><strong>${esc(e.name)}:</strong> ${e.sets.map(s=>isCardio(e.name)?cardioStr(s):(s.t?TL[s.t]+' ':'')+s.weight+'×'+s.reps).join(', ')}${e.note?' — '+esc(e.note):''}</div>`).join('')}
+ ${h.exercises.map(e=>`<div style="font-size:.85rem;margin-bottom:3px"><strong>${esc(e.name)}:</strong> ${e.sets.map(s=>isCardio(e.name)?cardioStr(s,e.name):(s.t?TL[s.t]+' ':'')+s.weight+'×'+s.reps).join(', ')}${e.note?' — '+esc(e.note):''}</div>`).join('')}
  <div class="row" style="margin-top:10px"><button class="btn sec sm" onclick="editHist(${i})">Edit</button><button class="btn bad sm" onclick="delHist(${i})">Delete</button></div></div>`}).join('')}
 function delHist(i){if(confirm('Delete this workout?')){D.history.splice(i,1);save();renderHistory()}}
 
 /* library */
-function renderLib(){const q=$('q').value.toLowerCase();$('lib').innerHTML=D.exercises.map((e,i)=>({e,i})).filter(({e})=>e.name.toLowerCase().includes(q)||e.category.toLowerCase().includes(q))
+function renderLib(){const q=$('q').value.toLowerCase();$('lib').innerHTML=D.exercises.map((e,i)=>({e,i})).filter(({e})=>e.name.toLowerCase().includes(q)||e.category.toLowerCase().includes(q)||(ALIAS[e.name]||'').includes(q))
  .map(({e,i})=>`<div class="card row sb" style="padding:12px"><div><strong>${esc(e.name)}</strong><div class="mut">${esc(e.category)} · ${e.grp==='cardio'?e.defaultReps+' min':e.defaultWeight+' '+D.unit+' × '+e.defaultReps}</div></div><div class="row">${FORM[e.name]?`<button class="ib" onclick="formSheet(${i})" aria-label="Form tips">ℹ️</button>`:''}<button class="ib" onclick="delLib(${i})" aria-label="Delete exercise">🗑</button></div></div>`).join('')}
 function delLib(i){if(confirm('Delete this exercise from the library?')){(D.skip=D.skip||[]).push(D.exercises[i].name);D.exercises.splice(i,1);save();renderLib()}}
 function newExSheet(fromWorkout){openSheet(`<h2>New exercise</h2><input id="en" placeholder="Name"><input id="ec" placeholder="Category, such as Chest or Cardio"><input id="ew" type="number" inputmode="decimal" placeholder="Starting weight"><input id="er" type="number" inputmode="numeric" placeholder="Starting reps"><button class="btn" onclick="saveEx(${!!fromWorkout})">Save exercise</button>`)}
@@ -555,7 +564,7 @@ async function resetAll(){if(!confirm('Erase all IronLog data, including your cl
  try{if(cloud)await pushRaw()}catch(e){}
  try{localStorage.removeItem(KEY);localStorage.removeItem('ironlog_data')}catch(e){}location.reload()}
 
-function renderAll(){const fc=$('formChk'),rc=$('restChk'),cc=$('cloudChk');if(cc)cc.checked=!!D.cloudOn;if(fc)fc.checked=!D.formOff;if(rc)rc.checked=D.restAuto!==false;renderWorkout();renderHistory();renderLib();renderProg()}
+function renderAll(){const fc=$('formChk'),rc=$('restChk'),cc=$('cloudChk');if(cc)cc.checked=!!D.cloudOn;if(fc)fc.checked=!D.formOff;if(rc)rc.checked=D.restAuto!==false;[renderWorkout,renderHistory,renderLib,renderProg].forEach(f=>{try{f()}catch(e){console.error(e)}})}
 $('restSel').value=D.rest;$('unitSel').value=D.unit;seedLib();applyTheme();renderAll();tick();wakeOn();initCloud();
 if(!window.claude){['manualBackup','restoreCloud'].forEach(f=>document.querySelectorAll('[onclick^="'+f+'"]').forEach(b=>b.style.display='none'));const cc=$('cloudChk');if(cc)cc.parentElement.style.display='none';setStat('Your data is stored on this phone. Use Save backup file now and then.')}
 if(D.gcid)$('gcid').value=D.gcid;if(D.gdrive){gs('Google Drive sync is on.');gLib().then(()=>gdSync(false)).catch(()=>{})}
