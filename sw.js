@@ -1,6 +1,6 @@
 // IronLog service worker: opens instantly from the saved copy, then refreshes it in the background.
 // After you upload a new index.html, open the app twice to see it. Bump CACHE to force a clean refresh.
-const CACHE = 'ironlog-v8';
+const CACHE = 'ironlog-v10';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

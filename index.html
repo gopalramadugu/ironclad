@@ -104,7 +104,7 @@ label.pick input{width:auto;margin:0}
           <option value="45">45 seconds</option><option value="60">60 seconds</option><option value="90">90 seconds</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="240">4 minutes</option>
         </select>
         <div class="ex-name" style="margin-bottom:8px">Units</div>
-        <select id="unitSel" onchange="D.unit=this.value;save();renderAll()"><option value="lb">Pounds (lb)</option><option value="kg">Kilograms (kg)</option></select>
+        <select id="unitSel" onchange="setUnit(this.value)"><option value="lb">Pounds (lb)</option><option value="kg">Kilograms (kg)</option></select>
         <label class="pick" style="border:0;padding:4px 0 12px"><input type="checkbox" id="formChk" onchange="D.formOff=!this.checked;save();renderWorkout()"> Show form tips during workouts</label>
         <label class="pick" style="border:0;padding:4px 0 12px"><input type="checkbox" id="restChk" onchange="D.restAuto=this.checked;save()"> Smart rest times (longer after heavy lifts)</label>
         <button class="btn sec" onclick="askNotify()">Enable rest alerts</button>
@@ -263,12 +263,14 @@ Swim Laps|Cardio|cardio|0|0|30`.split('\n').map(l=>{const a=l.split('|');return{
 const inferGrp=c=>/cardio/i.test(c)?'cardio':/chest|shoulder|tricep/i.test(c)?'push':/back|bicep/i.test(c)?'pull':/core|abs/i.test(c)?'core':'legs';
 function seedLib(){const skip=D.skip||[];
  SEED.forEach(s=>{if(!D.exercises.some(e=>e.name===s.name)&&!skip.includes(s.name))D.exercises.push({...s})});
- D.exercises.forEach(e=>{const s=SEED.find(x=>x.name===e.name);if(e.grp===undefined)e.grp=s?s.grp:inferGrp(e.category||'');if(e.comp===undefined)e.comp=s?s.comp:false});lite()}
+ D.exercises.forEach(e=>{const s=SEED.find(x=>x.name===e.name);if(e.grp===undefined)e.grp=s?s.grp:inferGrp(e.category||'');if((s&&s.grp==='cardio')||/cardio/i.test(e.category||'')||/el+i?pt|treadmill|stair ?(master|climb)|swim|bike|cycl|jog|^running/i.test(e.name))e.grp='cardio';if(e.comp===undefined)e.comp=s?s.comp:false});lite()}
 function tip(name,l){if(isAssist(name)){const t=sessionTops(name),w=Math.min(...l.map(s=>s.weight)),inc=D.unit==='kg'?2.5:5,d=exOf(name).defaultReps||8;
  if(t.length>=3&&t[0]>=t[2])return 'Coach: assistance has not dropped in 3 sessions. Try fewer reps with less help, then build back up.';
  return l.every(s=>s.reps>=d)?`Coach: you hit ${d}+ reps on every set. Try ${Math.max(0,w-inc)} ${D.unit} of assistance today. Less help means you are stronger.`:`Coach: keep ${w} ${D.unit} of assistance and add a rep or two.`}
- const t=sessionTops(name);if(t.length>=3&&t[0]>0&&t[0]<=t[2])return 'Coach: no progress in 3 sessions. Try a lighter deload week or a new rep range.';const d=D.exercises.find(e=>e.name===name)||{defaultReps:10},top=Math.max(0,...l.map(s=>s.weight)),inc=D.unit==='kg'?2.5:5;
- return top>0&&l.every(s=>s.reps>=d.defaultReps)?`Coach: you hit ${d.defaultReps}+ reps on every set. Try ${top+inc} ${D.unit} today.`:`Coach: ${top>0?'keep '+top+' '+D.unit+' and':''} add a rep or two.`}
+ const d=D.exercises.find(e=>e.name===name)||{defaultReps:10},top=Math.max(0,...l.map(s=>s.weight)),inc=D.unit==='kg'?2.5:5;
+ if(top>0&&l.every(s=>s.reps>=d.defaultReps))return `Coach: you hit ${d.defaultReps}+ reps on every set. Try ${top+inc} ${D.unit} today.`;
+ if(top>0&&stalled(name))return 'Coach: no progress in 3 sessions. Try a lighter deload week or a new rep range.';
+ return `Coach: ${top>0?'keep '+top+' '+D.unit+' and':''} add a rep or two.`}
 const GRP={'Full body':['push','pull','legs','core'],Upper:['push','pull'],Lower:['legs','core'],Push:['push'],Pull:['pull'],Core:['core'],Cardio:['cardio']};
 let G={focus:'Full body',mins:45,list:[]};
 const exOf=n=>D.exercises.find(e=>e.name===n)||{};
@@ -291,7 +293,7 @@ function localCoach(){const hs=D.history,now=Date.now();
  if(!hs.length)return 'Log your first workout and the coach can start reading your progress. Pick a routine or tap Build my workout, start light, and focus on clean form.';
  const names=[...new Set(hs.flatMap(h=>h.exercises.map(e=>e.name)))],up=[],stall=[],inc=D.unit==='kg'?2.5:5;
  names.forEach(n=>{const t=sessionTops(n),l=lastSets(n);if(!l||!t.length||t[0]<=0)return;const d=exOf(n).defaultReps||10;
-  const as=isAssist(n);if(t.length>=3&&(as?t[0]>=t[2]:t[0]<=t[2]))stall.push(n);else if(l.every(s=>s.reps>=d))up.push(n+' (try '+(as?Math.max(0,t[0]-inc)+' '+D.unit+' of assistance':(t[0]+inc)+' '+D.unit)+')')});
+  const as=isAssist(n);if(!l.every(s=>s.reps>=d)){if(stalled(n))stall.push(n);return}up.push(n+' (try '+(as?Math.max(0,t[0]-inc)+' '+D.unit+' of assistance':(t[0]+inc)+' '+D.unit)+')')});
  const wkc=hs.filter(h=>now-h.start<6048e5),cnt={};wkc.forEach(h=>h.exercises.forEach(e=>{if(isCardio(e.name))return;const c=exOf(e.name).category||'Other';cnt[c]=(cnt[c]||0)+e.sets.filter(wk).length}));
  const miss=['Chest','Back','Shoulders','Biceps','Triceps','Legs','Core'].filter(c=>!cnt[c]),nx=nextUp();
  const out=['Workouts in the last 7 days: '+wkc.length+'.'];
@@ -369,12 +371,24 @@ const showForm=n=>!D.formOff&&FORM[n]&&!(D.formHide||[]).includes(n);
 function fo(i,o){const n=D.active.exercises[i].name;o?FO.add(n):FO.delete(n)}
 function formHtml(n,i){return showForm(n)?`<details class="form" ${FO.has(n)?'open':''} ontoggle="fo(${i},this.open)"><summary>Form tips</summary><ul>${FORM[n].map(c=>`<li>${esc(c)}</li>`).join('')}</ul><button class="btn sec sm" onclick="hideFormAt(${i})">Hide for this exercise</button></details>`:''}
 function hideFormAt(i){const n=D.active.exercises[i].name;(D.formHide=D.formHide||[]).push(n);save();renderWorkout()}
+function editExSheet(i){const e=D.exercises[i];openSheet(`<h2>${esc(e.name)}</h2><input id="xc" placeholder="Category" value="${esc(e.category||'')}"><label class="pick" style="border:0"><input type="checkbox" id="xk" ${e.grp==='cardio'?'checked':''}> Cardio (log minutes and distance instead of weight and reps)</label><button class="btn" style="margin-top:10px" onclick="saveEditEx(${i})">Save</button>`)}
+function saveEditEx(i){const e=D.exercises[i];e.category=$('xc').value.trim()||e.category||'General';const c=$('xk').checked;
+ if(c){e.grp='cardio';e.comp=false}else if(e.grp==='cardio')e.grp=inferGrp(e.category);save();closeSheet();renderLib();renderWorkout()}
 function formSheet(i){const e=D.exercises[i],hidden=(D.formHide||[]).includes(e.name);
  openSheet(`<h2>${esc(e.name)}</h2><ul style="margin:0 0 12px 18px">${FORM[e.name].map(c=>`<li>${esc(c)}</li>`).join('')}</ul><label class="pick" style="border:0"><input type="checkbox" ${hidden?'':'checked'} onchange="toggleHide(${i},this.checked)"> Show these tips during workouts</label><p class="mut">General guidance, not medical advice. Start light and stop if something hurts.</p>`)}
 function toggleHide(i,on){const n=D.exercises[i].name;D.formHide=(D.formHide||[]).filter(x=>x!==n);if(!on)D.formHide.push(n);save();renderWorkout()}
 
 const wk=s=>s.t!=='w',TL={w:'W',d:'D',f:'F'};
 const isAssist=n=>/assist/i.test(n);
+function sessionE1(n){return D.history.map(h=>{const e=h.exercises.find(x=>x.name===n);return e?Math.max(0,...e.sets.filter(wk).map(e1rm)):null}).filter(x=>x!==null)}
+function stalled(n){if(isAssist(n)){const t=sessionTops(n);return t.length>=3&&t[0]>=t[2]}const e=sessionE1(n);return e.length>=3&&e[0]<=e[2]*1.005}
+function setUnit(u){if(u===D.unit)return;const kg=u==='kg',f=kg?0.45359237:1/0.45359237,rd=x=>Math.round(x*f*(kg?2:1))/(kg?2:1),df=kg?1.609344:1/1.609344,rdd=x=>Math.round(x*df*10)/10;
+ if(confirm('Convert your saved weights and distances from '+D.unit+' to '+u+'? Choose Cancel to only change the label.')){
+  const cv=(n,s)=>{if(isCardio(n))s.dist=rdd(s.dist||0);else s.weight=rd(s.weight)};
+  D.history.forEach(h=>h.exercises.forEach(e=>e.sets.forEach(s=>cv(e.name,s))));
+  if(D.active)D.active.exercises.forEach(e=>e.sets.forEach(s=>cv(e.name,s)));
+  D.exercises.forEach(e=>{if(e.grp!=='cardio')e.defaultWeight=rd(e.defaultWeight||0)});(D.bw||[]).forEach(b=>b.w=Math.round(b.w*f*10)/10)}
+ D.unit=u;save();renderAll()}
 const restFor=n=>D.restAuto===false?D.rest:exOf(n).comp?150:exOf(n).grp==='core'?60:75;
 function sessionTops(n){return D.history.map(h=>{const e=h.exercises.find(x=>x.name===n);return e?(isAssist(n)?Math.min(...e.sets.filter(wk).map(s=>s.weight)):Math.max(0,...e.sets.filter(wk).map(s=>s.weight))):null}).filter(x=>x!==null)}
 function cycleType(i,j){const s=D.active.exercises[i].sets[j],o=['','w','d','f'],k=(o.indexOf(s.t||'')+1)%4;if(o[k])s.t=o[k];else delete s.t;save();renderWorkout()}
@@ -500,7 +514,8 @@ function delEx(i){if(confirm('Remove this exercise from the workout?')){D.active
 function toggle(i,j){const s=D.active.exercises[i].sets[j];s.done=!s.done;save();renderWorkout();if(s.done&&!isCardio(D.active.exercises[i].name))startRest(s.t==='w'?45:restFor(D.active.exercises[i].name))}
 function addExSheet(){openSheet(`<h2>Add exercise</h2><input placeholder="Search by name or muscle" oninput="filt(this,'#sheet label.pick')">${D.exercises.map((e,i)=>`<label class="pick" onclick="pickEx(${i})">${esc(e.name)} <span class="mut">${esc(e.category)}</span><span style="display:none"> ${ALIAS[e.name]||''}</span></label>`).join('')}<button class="btn sec" style="margin-top:14px" onclick="newExSheet(true)">Create new exercise</button>`)}
 function pickEx(i){D.active.exercises.push(mkEx(D.exercises[i].name));save();closeSheet();renderWorkout()}
-function finishWorkout(){if(!confirm('Finish and save this workout?'))return;
+function finishWorkout(){if(!D.active.exercises.some(e=>e.sets.some(s=>s.done))){alert('Tick at least one completed set before finishing, or tap Discard.');return}
+ if(!confirm('Finish and save this workout?'))return;
  const a=D.active;const rt=a.rid&&D.routines.find(x=>x.id===a.rid);if(rt){const nm=a.exercises.map(e=>e.name);if(nm.join('|')!==rt.exercises.join('|')&&confirm('You changed the exercises. Save the changes to '+rt.name+' for next time?'))rt.exercises=nm}
  a.end=a.past?(a.end||a.start+2700000):Date.now();a.exercises.forEach(e=>e.sets=e.sets.filter(s=>s.done||false));a.exercises=a.exercises.filter(e=>e.sets.length);
  const prs=a.exercises.filter(e=>{const seen=D.history.flatMap(h=>h.exercises.filter(x=>x.name===e.name).flatMap(x=>x.sets.filter(wk).map(s=>s.weight)));return seen.length&&(isAssist(e.name)?Math.min(...e.sets.filter(wk).map(s=>s.weight))<Math.min(...seen):Math.max(...e.sets.filter(wk).map(s=>s.weight))>Math.max(...seen))}).map(e=>e.name);
@@ -543,7 +558,7 @@ function delHist(i){if(confirm('Delete this workout?')){D.history.splice(i,1);sa
 
 /* library */
 function renderLib(){const q=$('q').value.toLowerCase();$('lib').innerHTML=D.exercises.map((e,i)=>({e,i})).filter(({e})=>e.name.toLowerCase().includes(q)||e.category.toLowerCase().includes(q)||(ALIAS[e.name]||'').includes(q))
- .map(({e,i})=>`<div class="card row sb" style="padding:12px"><div><strong>${esc(e.name)}</strong><div class="mut">${esc(e.category)} · ${e.grp==='cardio'?e.defaultReps+' min':e.defaultWeight+' '+D.unit+' × '+e.defaultReps}</div></div><div class="row">${FORM[e.name]?`<button class="ib" onclick="formSheet(${i})" aria-label="Form tips">ℹ️</button>`:''}<button class="ib" onclick="delLib(${i})" aria-label="Delete exercise">🗑</button></div></div>`).join('')}
+ .map(({e,i})=>`<div class="card row sb" style="padding:12px"><div><strong>${esc(e.name)}</strong><div class="mut">${esc(e.category)} · ${e.grp==='cardio'?e.defaultReps+' min':e.defaultWeight+' '+D.unit+' × '+e.defaultReps}</div></div><div class="row"><button class="ib" onclick="editExSheet(${i})" aria-label="Edit exercise">✏️</button>${FORM[e.name]?`<button class="ib" onclick="formSheet(${i})" aria-label="Form tips">ℹ️</button>`:''}<button class="ib" onclick="delLib(${i})" aria-label="Delete exercise">🗑</button></div></div>`).join('')}
 function delLib(i){if(confirm('Delete this exercise from the library?')){(D.skip=D.skip||[]).push(D.exercises[i].name);D.exercises.splice(i,1);save();renderLib()}}
 function newExSheet(fromWorkout){openSheet(`<h2>New exercise</h2><input id="en" placeholder="Name"><input id="ec" placeholder="Category, such as Chest or Cardio"><input id="ew" type="number" inputmode="decimal" placeholder="Starting weight"><input id="er" type="number" inputmode="numeric" placeholder="Starting reps"><button class="btn" onclick="saveEx(${!!fromWorkout})">Save exercise</button>`)}
 function saveEx(fw){const name=$('en').value.trim();if(!name){alert('Enter a name.');return}
