@@ -248,6 +248,9 @@ Dead Bug|Core|core|0|0|12
 Assisted Pull-ups|Back|pull|1|75|8
 Assisted Chin-ups|Back|pull|1|75|8
 Assisted Dips|Chest|push|1|75|8
+Leg Balance|Legs|legs|0|0|30
+Plank|Core|core|0|0|45
+Wall Sit|Legs|legs|0|0|45
 Treadmill Run|Cardio|cardio|0|0|20
 Outdoor Run|Cardio|cardio|0|0|30
 Walking|Cardio|cardio|0|0|30
@@ -264,7 +267,8 @@ const inferGrp=c=>/cardio/i.test(c)?'cardio':/chest|shoulder|tricep/i.test(c)?'p
 function seedLib(){const skip=D.skip||[];
  SEED.forEach(s=>{if(!D.exercises.some(e=>e.name===s.name)&&!skip.includes(s.name))D.exercises.push({...s})});
  D.exercises.forEach(e=>{const s=SEED.find(x=>x.name===e.name);if(e.grp===undefined)e.grp=s?s.grp:inferGrp(e.category||'');if((s&&s.grp==='cardio')||/cardio/i.test(e.category||'')||/el+i?pt|treadmill|stair ?(master|climb)|swim|bike|cycl|jog|^running/i.test(e.name))e.grp='cardio';if(e.comp===undefined)e.comp=s?s.comp:false});lite()}
-function tip(name,l){if(isAssist(name)){const t=sessionTops(name),w=Math.min(...l.map(s=>s.weight)),inc=D.unit==='kg'?2.5:5,d=exOf(name).defaultReps||8;
+function tip(name,l){if(isTimed(name)){const m=Math.min(...l.map(s=>s.reps)),d=exOf(name).defaultReps||30;return m>=d?`Coach: you held ${d}+ seconds on every set. Try ${m+5} seconds, or add a little weight.`:`Coach: aim to hold ${Math.max(d,m+5)} seconds on every set.`}
+ if(isAssist(name)){const t=sessionTops(name),w=Math.min(...l.map(s=>s.weight)),inc=D.unit==='kg'?2.5:5,d=exOf(name).defaultReps||8;
  if(t.length>=3&&t[0]>=t[2])return 'Coach: assistance has not dropped in 3 sessions. Try fewer reps with less help, then build back up.';
  return l.every(s=>s.reps>=d)?`Coach: you hit ${d}+ reps on every set. Try ${Math.max(0,w-inc)} ${D.unit} of assistance today. Less help means you are stronger.`:`Coach: keep ${w} ${D.unit} of assistance and add a rep or two.`}
  const d=D.exercises.find(e=>e.name===name)||{defaultReps:10},top=Math.max(0,...l.map(s=>s.weight)),inc=D.unit==='kg'?2.5:5;
@@ -365,14 +369,17 @@ Ab Wheel|Brace and tuck your pelvis;Roll out only as far as your back stays flat
 Dead Bug|Lower back pressed into the floor;Lower opposite arm and leg slowly;Breathe out as you extend
 Assisted Pull-ups|Kneel on the pad and start from a full hang;Pull your chest toward the bar with shoulders down;Less assistance is harder, so lower it as you get stronger
 Assisted Chin-ups|Palms facing you, start from a full hang;Pull your chin over the bar;Lower the assistance weight as you get stronger
-Assisted Dips|Lean slightly forward;Lower until your upper arms are parallel to the floor;Stop if your shoulders hurt`.split('\n').map(l=>{const a=l.split('|');return[a[0],a[1].split(';')]}));
+Assisted Dips|Lean slightly forward;Lower until your upper arms are parallel to the floor;Stop if your shoulders hurt
+Leg Balance|Stand tall on one leg with a soft knee;Eyes on a fixed point, hips level;Hold any weight close to your chest and switch legs
+Plank|Body in a straight line from head to heels;Squeeze your glutes and brace your core;Do not let your hips sag or pike up
+Wall Sit|Back flat against the wall;Knees about 90 degrees, stacked over ankles;Press through your heels`.split('\n').map(l=>{const a=l.split('|');return[a[0],a[1].split(';')]}));
 const FO=new Set();
 const showForm=n=>!D.formOff&&FORM[n]&&!(D.formHide||[]).includes(n);
 function fo(i,o){const n=D.active.exercises[i].name;o?FO.add(n):FO.delete(n)}
 function formHtml(n,i){return showForm(n)?`<details class="form" ${FO.has(n)?'open':''} ontoggle="fo(${i},this.open)"><summary>Form tips</summary><ul>${FORM[n].map(c=>`<li>${esc(c)}</li>`).join('')}</ul><button class="btn sec sm" onclick="hideFormAt(${i})">Hide for this exercise</button></details>`:''}
 function hideFormAt(i){const n=D.active.exercises[i].name;(D.formHide=D.formHide||[]).push(n);save();renderWorkout()}
-function editExSheet(i){const e=D.exercises[i];openSheet(`<h2>${esc(e.name)}</h2><input id="xc" placeholder="Category" value="${esc(e.category||'')}"><label class="pick" style="border:0"><input type="checkbox" id="xk" ${e.grp==='cardio'?'checked':''}> Cardio (log minutes and distance instead of weight and reps)</label><button class="btn" style="margin-top:10px" onclick="saveEditEx(${i})">Save</button>`)}
-function saveEditEx(i){const e=D.exercises[i];e.category=$('xc').value.trim()||e.category||'General';const c=$('xk').checked;
+function editExSheet(i){const e=D.exercises[i];openSheet(`<h2>${esc(e.name)}</h2><input id="xc" placeholder="Category" value="${esc(e.category||'')}"><label class="pick" style="border:0"><input type="checkbox" id="xk" ${e.grp==='cardio'?'checked':''}> Cardio (log minutes and distance instead of weight and reps)</label><label class=\"pick\" style=\"border:0\"><input type=\"checkbox\" id=\"xt\" ${isTimed(e.name)?'checked':''}> Timed hold (log seconds instead of reps)</label><button class="btn" style="margin-top:10px" onclick="saveEditEx(${i})">Save</button>`)}
+function saveEditEx(i){const e=D.exercises[i];e.category=$('xc').value.trim()||e.category||'General';const c=$('xk').checked;e.timed=$('xt').checked;
  if(c){e.grp='cardio';e.comp=false}else if(e.grp==='cardio')e.grp=inferGrp(e.category);save();closeSheet();renderLib();renderWorkout()}
 function formSheet(i){const e=D.exercises[i],hidden=(D.formHide||[]).includes(e.name);
  openSheet(`<h2>${esc(e.name)}</h2><ul style="margin:0 0 12px 18px">${FORM[e.name].map(c=>`<li>${esc(c)}</li>`).join('')}</ul><label class="pick" style="border:0"><input type="checkbox" ${hidden?'':'checked'} onchange="toggleHide(${i},this.checked)"> Show these tips during workouts</label><p class="mut">General guidance, not medical advice. Start light and stop if something hurts.</p>`)}
@@ -380,6 +387,9 @@ function toggleHide(i,on){const n=D.exercises[i].name;D.formHide=(D.formHide||[]
 
 const wk=s=>s.t!=='w',TL={w:'W',d:'D',f:'F'};
 const isAssist=n=>/assist/i.test(n);
+const TIMED_RE=/balance|plank|wall sit|dead hang|\bhold\b/i;
+const isTimed=n=>{const t=exOf(n).timed;return t!==undefined?t:TIMED_RE.test(n)};
+const bestSec=n=>Math.max(0,...D.history.flatMap(h=>h.exercises.filter(e=>e.name===n).flatMap(e=>e.sets.filter(wk).map(s=>s.reps))));
 function sessionE1(n){return D.history.map(h=>{const e=h.exercises.find(x=>x.name===n);return e?Math.max(0,...e.sets.filter(wk).map(e1rm)):null}).filter(x=>x!==null)}
 function stalled(n){if(isAssist(n)){const t=sessionTops(n);return t.length>=3&&t[0]>=t[2]}const e=sessionE1(n);return e.length>=3&&e[0]<=e[2]*1.005}
 function setUnit(u){if(u===D.unit)return;const kg=u==='kg',f=kg?0.45359237:1/0.45359237,rd=x=>Math.round(x*f*(kg?2:1))/(kg?2:1),df=kg?1.609344:1/1.609344,rdd=x=>Math.round(x*df*10)/10;
@@ -420,12 +430,12 @@ function renderProg(){const hs=D.history,names=[...new Set(hs.flatMap(h=>h.exerc
  const s0=td-34,pad=((s0+3)%7+7)%7,cal="<i style='background:none'></i>".repeat(pad)+Array.from({length:35},(_,i)=>`<i class='${days.has(s0+i)?'on':''}'></i>`).join('');
  const cnt={};hs.filter(h=>now-h.start<6048e5).forEach(h=>h.exercises.forEach(e=>{if(isCardio(e.name))return;const c=exOf(e.name).category||'Other';cnt[c]=(cnt[c]||0)+e.sets.filter(wk).length}));
  const cats=['Chest','Back','Shoulders','Biceps','Triceps','Legs','Core'],mx=Math.max(1,...Object.values(cnt)),miss=cats.filter(c=>!cnt[c]);
- const ses=hs.filter(h=>h.exercises.some(e=>e.name===PX)).reverse().map(h=>{const ws=h.exercises.find(e=>e.name===PX).sets.filter(wk);return{v:isAssist(PX)?Math.min(...ws.map(s=>s.weight)):Math.max(0,...ws.map(s=>s.weight)),est:isAssist(PX)?0:Math.max(0,...ws.map(e1rm))}});
+ const ses=hs.filter(h=>h.exercises.some(e=>e.name===PX)).reverse().map(h=>{const ws=h.exercises.find(e=>e.name===PX).sets.filter(wk);return{v:isTimed(PX)?Math.max(0,...ws.map(s=>s.reps)):isAssist(PX)?Math.min(...ws.map(s=>s.weight)):Math.max(0,...ws.map(s=>s.weight)),est:isAssist(PX)||isTimed(PX)?0:Math.max(0,...ws.map(e1rm))}});
  const best=n=>{const a=hs.flatMap(h=>h.exercises.filter(e=>e.name===n).flatMap(e=>e.sets.filter(wk).map(s=>s.weight)));return isAssist(n)?Math.min(...a):Math.max(0,...a)},bw=D.bw||[];
  $('prog').innerHTML=`<div class='card'><div class='ex-name'>${st} week streak</div><p class='mut' style='margin-bottom:8px'>${hs.filter(h=>wn(h.start)===wn(now)).length} workouts this week. Last 5 weeks:</p><div class='cal'>${cal}</div></div>
  <div class='card'><div class='ex-name' style='margin-bottom:8px'>Sets in the last 7 days</div>${cats.map(c=>`<div class='row' style='margin-bottom:6px'><span class='mut' style='width:78px'>${c}</span><div style='flex:1'><div class='bar' style='width:${(cnt[c]||0)/mx*100}%;min-width:2px'></div></div><span class='mut' style='width:26px;text-align:right'>${cnt[c]||0}</span></div>`).join('')}${hs.length&&miss.length?`<p class='mut'>Nothing yet for: ${miss.join(', ')}.</p>`:''}</div>
- ${cardioCard(hs,now)}<div class='card'><div class='ex-name' style='margin-bottom:8px'>Lift progress</div>${names.length?`<select onchange='PX=this.value;renderProg()'>${names.map(n=>`<option ${n===PX?'selected':''}>${esc(n)}</option>`).join('')}</select>${line(ses.map(s=>({v:s.v})),D.unit)}<p class='mut'>${isAssist(PX)?'Assistance weight: a falling line means you are getting stronger.':'Estimated one-rep max: '+Math.round(ses.length?ses[ses.length-1].est:0)+' '+D.unit}</p>`:"<p class='mut'>Finish a workout to see your lifts here.</p>"}</div>
- <div class='card'><div class='ex-name' style='margin-bottom:8px'>Personal bests</div>${names.map(n=>`<div class='row sb' style='font-size:.9rem;margin-bottom:4px'><span>${esc(n)}</span><strong>${best(n)} ${D.unit}${isAssist(n)?' assist':''}</strong></div>`).join('')||"<p class='mut'>None yet.</p>"}</div>
+ ${cardioCard(hs,now)}<div class='card'><div class='ex-name' style='margin-bottom:8px'>Lift progress</div>${names.length?`<select onchange='PX=this.value;renderProg()'>${names.map(n=>`<option ${n===PX?'selected':''}>${esc(n)}</option>`).join('')}</select>${line(ses.map(s=>({v:s.v})),D.unit)}<p class='mut'>${isTimed(PX)?'Longest hold per session, in seconds.':isAssist(PX)?'Assistance weight: a falling line means you are getting stronger.':'Estimated one-rep max: '+Math.round(ses.length?ses[ses.length-1].est:0)+' '+D.unit}</p>`:"<p class='mut'>Finish a workout to see your lifts here.</p>"}</div>
+ <div class='card'><div class='ex-name' style='margin-bottom:8px'>Personal bests</div>${names.map(n=>`<div class='row sb' style='font-size:.9rem;margin-bottom:4px'><span>${esc(n)}</span><strong>${isTimed(n)?bestSec(n)+' s':best(n)+' '+D.unit+(isAssist(n)?' assist':'')}</strong></div>`).join('')||"<p class='mut'>None yet.</p>"}</div>
  <div class='card'><div class='ex-name' style='margin-bottom:8px'>Bodyweight</div><div class='row'><input id='bwv' type='number' inputmode='decimal' placeholder='Today, ${D.unit}' style='margin:0'><button class='btn sm' onclick='addBw()'>Add</button></div>${line(bw.slice(-30).map(b=>({v:b.w})),D.unit)}${bw.length?`<p class='mut'>Latest: ${bw[bw.length-1].w} ${D.unit} <button class='mut' onclick='undoBw()' style='text-decoration:underline'>Remove last</button></p>`:''}</div>`}
 function addBw(){const v=+$('bwv').value;if(!(v>0))return;(D.bw=D.bw||[]).push({t:Date.now(),w:v});save();renderProg()}
 function undoBw(){(D.bw||[]).pop();save();renderProg()}
@@ -503,9 +513,9 @@ function startWorkout(id){const r=D.routines.find(x=>x.id===id);if(!r)return;
 function renderWorkout(){const a=D.active;$('pick').style.display=a?'none':'block';$('live').style.display=a?'block':'none';
  if(!a){renderRoutines();return}
  $('liveName').textContent=a.name;$('wnote').value=a.note||'';
- $('exlist').innerHTML=a.exercises.map((ex,i)=>{const l=lastSets(ex.name);if(isCardio(ex.name))return cardioHtml(ex,i,l);return `<div class="ex"><div class="row sb"><div><div class="ex-name">${esc(ex.name)}</div>${l?`<div class="mut">Last: ${l.map(s=>s.weight+'×'+s.reps).join(', ')}</div><div class="mut" style="color:var(--acc)">${esc(tip(ex.name,l))}</div>`:''}${formHtml(ex.name,i)}</div>
- <div class="row">${isAssist(ex.name)?'':`${exOf(ex.name).comp?`<button class="ib" onclick="warmup(${i})" aria-label="Add warm-up sets">W</button>`:''}<button class="ib" onclick="plateSheet(${i})" aria-label="Plate calculator">🧮</button>`}<button class="ib" onclick="delLastSet(${i})" aria-label="Remove last set">−</button><button class="ib" onclick="addSet(${i})" aria-label="Add set">+</button><button class="ib" onclick="delEx(${i})" aria-label="Remove exercise">✕</button></div></div>
- <table><thead><tr><th style="width:12%">Set</th><th style="width:30%">${isAssist(ex.name)?'assist '+D.unit:D.unit}</th><th style="width:30%">Reps</th><th style="width:16%"></th><th style="width:10%"></th></tr></thead><tbody>
+ $('exlist').innerHTML=a.exercises.map((ex,i)=>{const l=lastSets(ex.name);if(isCardio(ex.name))return cardioHtml(ex,i,l);return `<div class="ex"><div class="row sb"><div><div class="ex-name">${esc(ex.name)}</div>${l?`<div class="mut">Last: ${l.map(s=>isTimed(ex.name)?(s.weight?s.weight+'×':'')+s.reps+'s':s.weight+'×'+s.reps).join(', ')}</div><div class="mut" style="color:var(--acc)">${esc(tip(ex.name,l))}</div>`:''}${formHtml(ex.name,i)}</div>
+ <div class="row">${(isAssist(ex.name)||isTimed(ex.name))?'':`${exOf(ex.name).comp?`<button class="ib" onclick="warmup(${i})" aria-label="Add warm-up sets">W</button>`:''}<button class="ib" onclick="plateSheet(${i})" aria-label="Plate calculator">🧮</button>`}<button class="ib" onclick="delLastSet(${i})" aria-label="Remove last set">−</button><button class="ib" onclick="addSet(${i})" aria-label="Add set">+</button><button class="ib" onclick="delEx(${i})" aria-label="Remove exercise">✕</button></div></div>
+ <table><thead><tr><th style="width:12%">Set</th><th style="width:30%">${isAssist(ex.name)?'assist '+D.unit:D.unit}</th><th style="width:30%">${isTimed(ex.name)?'Sec':'Reps'}</th><th style="width:16%"></th><th style="width:10%"></th></tr></thead><tbody>
  ${ex.sets.map((s,j)=>`<tr><td class="mut" style="cursor:pointer" onclick="cycleType(${i},${j})">${s.t?TL[s.t]:j+1}</td><td><input type="number" inputmode="decimal" value="${s.weight}" onchange="upd(${i},${j},'weight',this.value)"></td><td><input type="number" inputmode="numeric" value="${s.reps}" onchange="upd(${i},${j},'reps',this.value)"></td><td><button class="chk ${s.done?'done':''}" onclick="toggle(${i},${j})" aria-label="Complete set">✓</button></td><td><button class="rm" onclick="delSetAt(${i},${j})" aria-label="Remove set">✕</button></td></tr>`).join('')}</tbody></table><input placeholder="Notes" value="${esc(ex.note||'')}" onchange="D.active.exercises[${i}].note=this.value;save()" style="margin:8px 0 0"></div>`}).join('')}
 function upd(i,j,f,v){D.active.exercises[i].sets[j][f]=Number(v)||0;save()}
 function addSet(i){const s=D.active.exercises[i].sets;const l=s[s.length-1]||{weight:50,reps:10};s.push({weight:l.weight,reps:l.reps,done:false});save();renderWorkout()}
@@ -549,16 +559,16 @@ function wakeOff(){try{lock&&lock.release()}catch(e){}lock=null}
 
 /* history */
 function renderHistory(){if(!D.history.length){$('hist').innerHTML='<p class="mut" style="text-align:center;padding:24px 0">No workouts yet. Finish one and it will show up here.</p>';return}
- $('hist').innerHTML=D.history.map((h,i)=>{const vol=h.exercises.reduce((t,e)=>t+(isAssist(e.name)?0:e.sets.filter(wk).reduce((u,s)=>u+s.weight*s.reps,0)),0);
+ $('hist').innerHTML=D.history.map((h,i)=>{const vol=h.exercises.reduce((t,e)=>t+(isAssist(e.name)||isTimed(e.name)?0:e.sets.filter(wk).reduce((u,s)=>u+s.weight*s.reps,0)),0);
  return `<div class="card"><div class="row sb"><strong>${esc(h.name)}</strong><span class="mut">${new Date(h.start).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})}</span></div>
  <p class="mut" style="margin:4px 0 8px">${Math.round((h.end-h.start)/60000)} min · ${Math.round(vol).toLocaleString()} ${D.unit} total volume</p>${h.note?`<p style="margin-bottom:6px">${esc(h.note)}</p>`:''}
- ${h.exercises.map(e=>`<div style="font-size:.85rem;margin-bottom:3px"><strong>${esc(e.name)}:</strong> ${e.sets.map(s=>isCardio(e.name)?cardioStr(s,e.name):(s.t?TL[s.t]+' ':'')+s.weight+'×'+s.reps).join(', ')}${e.note?' — '+esc(e.note):''}</div>`).join('')}
+ ${h.exercises.map(e=>`<div style="font-size:.85rem;margin-bottom:3px"><strong>${esc(e.name)}:</strong> ${e.sets.map(s=>isCardio(e.name)?cardioStr(s,e.name):isTimed(e.name)?(s.weight?s.weight+' '+D.unit+' · ':'')+s.reps+' s':(s.t?TL[s.t]+' ':'')+s.weight+'×'+s.reps).join(', ')}${e.note?' — '+esc(e.note):''}</div>`).join('')}
  <div class="row" style="margin-top:10px"><button class="btn sec sm" onclick="editHist(${i})">Edit</button><button class="btn bad sm" onclick="delHist(${i})">Delete</button></div></div>`}).join('')}
 function delHist(i){if(confirm('Delete this workout?')){D.history.splice(i,1);save();renderHistory()}}
 
 /* library */
 function renderLib(){const q=$('q').value.toLowerCase();$('lib').innerHTML=D.exercises.map((e,i)=>({e,i})).filter(({e})=>e.name.toLowerCase().includes(q)||e.category.toLowerCase().includes(q)||(ALIAS[e.name]||'').includes(q))
- .map(({e,i})=>`<div class="card row sb" style="padding:12px"><div><strong>${esc(e.name)}</strong><div class="mut">${esc(e.category)} · ${e.grp==='cardio'?e.defaultReps+' min':e.defaultWeight+' '+D.unit+' × '+e.defaultReps}</div></div><div class="row"><button class="ib" onclick="editExSheet(${i})" aria-label="Edit exercise">✏️</button>${FORM[e.name]?`<button class="ib" onclick="formSheet(${i})" aria-label="Form tips">ℹ️</button>`:''}<button class="ib" onclick="delLib(${i})" aria-label="Delete exercise">🗑</button></div></div>`).join('')}
+ .map(({e,i})=>`<div class="card row sb" style="padding:12px"><div><strong>${esc(e.name)}</strong><div class="mut">${esc(e.category)} · ${e.grp==='cardio'?e.defaultReps+' min':isTimed(e.name)?(e.defaultWeight?e.defaultWeight+' '+D.unit+' · ':'')+e.defaultReps+' s':e.defaultWeight+' '+D.unit+' × '+e.defaultReps}</div></div><div class="row"><button class="ib" onclick="editExSheet(${i})" aria-label="Edit exercise">✏️</button>${FORM[e.name]?`<button class="ib" onclick="formSheet(${i})" aria-label="Form tips">ℹ️</button>`:''}<button class="ib" onclick="delLib(${i})" aria-label="Delete exercise">🗑</button></div></div>`).join('')}
 function delLib(i){if(confirm('Delete this exercise from the library?')){(D.skip=D.skip||[]).push(D.exercises[i].name);D.exercises.splice(i,1);save();renderLib()}}
 function newExSheet(fromWorkout){openSheet(`<h2>New exercise</h2><input id="en" placeholder="Name"><input id="ec" placeholder="Category, such as Chest or Cardio"><input id="ew" type="number" inputmode="decimal" placeholder="Starting weight"><input id="er" type="number" inputmode="numeric" placeholder="Starting reps"><button class="btn" onclick="saveEx(${!!fromWorkout})">Save exercise</button>`)}
 function saveEx(fw){const name=$('en').value.trim();if(!name){alert('Enter a name.');return}
